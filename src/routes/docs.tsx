@@ -1,0 +1,302 @@
+import type { ReactNode } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { CodeBlock } from "@/components/code-block";
+import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { useApiBase } from "@/hooks/use-api-base";
+import { EXAMPLE_COMPANY, EXAMPLE_FILTERS, EXAMPLE_LIST_META, EXAMPLE_STATS } from "@/lib/backed/examples";
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_ACTIVE_KEYS,
+  MAX_PAGE_SIZE,
+  RATE_LIMIT_PER_DAY,
+  RATE_LIMIT_PER_MINUTE,
+} from "@/lib/backed/limits";
+import { encodeCursor } from "@/lib/backed/query";
+
+const TITLE = "API documentation | Backed";
+const DESCRIPTION =
+  "Every Backed endpoint and filter, with authentication, rate limits, errors and pagination, each with a curl example.";
+
+export const Route = createFileRoute("/docs")({
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Docs,
+});
+
+const NAV = [
+  { id: "base-url", label: "Base URL" },
+  { id: "authentication", label: "Authentication" },
+  { id: "rate-limits", label: "Rate limits" },
+  { id: "errors", label: "Errors" },
+  { id: "pagination", label: "Pagination" },
+  { id: "list-companies", label: "List companies" },
+  { id: "filters", label: "Filters" },
+  { id: "get-company", label: "Get a company" },
+  { id: "filter-values", label: "Filter values" },
+  { id: "stats", label: "Stats" },
+];
+
+const FILTERS: { name: string; type: string; text: string; example: string }[] = [
+  { name: "q", type: "text", text: "Full-text search in name, one-liner and description. Sorted by relevance unless sort is set.", example: "q=developer tools" },
+  { name: "investor", type: "list", text: "Backed by any of these investors.", example: "investor=Y Combinator" },
+  { name: "batch", type: "list", text: "Y Combinator batch in short form: W, S, F or X (spring) plus the year.", example: "batch=W24,S24" },
+  { name: "industry", type: "list", text: "In any of these industries.", example: "industry=Fintech,B2B" },
+  { name: "tag", type: "list", text: "Has any of these tags.", example: "tag=AI" },
+  { name: "country", type: "list", text: "Country of the main location.", example: "country=United States" },
+  { name: "location", type: "list", text: "Any location contains this text. Not case-sensitive.", example: "location=London" },
+  { name: "region", type: "list", text: "In any of these regions.", example: "region=Europe" },
+  { name: "status", type: "list", text: "Active, Acquired, Public or Inactive.", example: "status=Active" },
+  { name: "stage", type: "list", text: "Company stage, for example Early or Growth.", example: "stage=Growth" },
+  { name: "hiring", type: "true or false", text: "Whether the company is hiring.", example: "hiring=true" },
+  { name: "team_size_min", type: "number", text: "At least this many people.", example: "team_size_min=10" },
+  { name: "team_size_max", type: "number", text: "At most this many people.", example: "team_size_max=50" },
+  { name: "launched_after", type: "date", text: "Launched on or after this date.", example: "launched_after=2024-01-01" },
+  { name: "launched_before", type: "date", text: "Launched on or before this date.", example: "launched_before=2024-12-31" },
+  { name: "sort", type: "text", text: "name, team_size or launched_at for ascending order; add a leading minus for descending. Default: newest first (-launched_at).", example: "sort=-team_size" },
+  { name: "limit", type: "number", text: `Page size. Default ${DEFAULT_PAGE_SIZE}, maximum ${MAX_PAGE_SIZE}.`, example: "limit=50" },
+  { name: "cursor", type: "text", text: "The next_cursor value of the previous page.", example: `cursor=${encodeCursor(DEFAULT_PAGE_SIZE)}` },
+];
+
+const ERRORS: { status: number; code: string; text: string }[] = [
+  { status: 400, code: "invalid_parameter", text: "A filter has a value that cannot be read." },
+  { status: 400, code: "unknown_parameter", text: "The query has a parameter the API does not know." },
+  { status: 400, code: "invalid_cursor", text: "The cursor did not come from a previous page." },
+  { status: 401, code: "missing_api_key", text: "No Authorization header was sent." },
+  { status: 401, code: "invalid_api_key", text: "The key does not exist." },
+  { status: 401, code: "revoked_api_key", text: "The key was revoked in the dashboard." },
+  { status: 404, code: "not_found", text: "No such company or endpoint." },
+  { status: 405, code: "method_not_allowed", text: "Only GET requests are supported." },
+  { status: 429, code: "rate_limit_exceeded", text: "Too many requests. Wait for retry_after seconds." },
+  { status: 500, code: "internal_error", text: "Something failed on our side." },
+];
+
+const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+const AUTH = '-H "Authorization: Bearer bk_your_api_key"';
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-16 border-t border-border py-8 first:border-t-0 first:pt-0">
+      <h2 id={`${id}-heading`} className="text-title">
+        {title}
+      </h2>
+      <div className="mt-3 grid min-w-0 grid-cols-1 gap-3">{children}</div>
+    </section>
+  );
+}
+
+function Endpoint({ path }: { path: string }) {
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
+      <span className="rounded-md border border-border bg-background px-1.5 text-caption text-primary">GET</span>
+      <span className="break-all">{path}</span>
+    </p>
+  );
+}
+
+const Mono = ({ children }: { children: ReactNode }) => (
+  <code className="rounded-sm bg-muted px-1 font-mono text-caption">{children}</code>
+);
+
+function Docs() {
+  const base = useApiBase();
+
+  return (
+    <div className="flex min-h-screen flex-col bg-console">
+      <SiteHeader />
+      <div className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 py-8 md:grid-cols-[160px_minmax(0,1fr)]">
+        <nav aria-label="Documentation" className="hidden md:block">
+          <ul className="sticky top-20 grid gap-1">
+            {NAV.map((item) => (
+              <li key={item.id}>
+                <a href={`#${item.id}`} className="text-muted-foreground transition-colors hover:text-foreground">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <main className="min-w-0">
+          <h1 className="text-landing-sm sm:text-landing">API documentation</h1>
+          <p className="mb-8 mt-2 max-w-xl text-muted-foreground">
+            Backed is a read-only JSON API over HTTPS. Every response is JSON, and CORS is enabled so you can call it
+            from a browser.
+          </p>
+
+          <Section id="base-url" title="Base URL">
+            <p>All endpoints start with this address.</p>
+            <CodeBlock title="Base URL" code={base} />
+          </Section>
+
+          <Section id="authentication" title="Authentication">
+            <p>
+              Create a key in the dashboard and send it with every request in the <Mono>Authorization</Mono> header.
+              Keys look like <Mono>bk_</Mono> followed by 32 letters and digits. You can have up to {MAX_ACTIVE_KEYS}{" "}
+              active keys, and a revoked key stops working at once.
+            </p>
+            <CodeBlock title="Request" code={`curl "${base}/stats" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response without a valid key, status 401"
+              code={pretty({ error: { code: "invalid_api_key", message: "This API key is not valid." } })}
+            />
+          </Section>
+
+          <Section id="rate-limits" title="Rate limits">
+            <p>
+              Each key allows {RATE_LIMIT_PER_MINUTE} requests per minute and{" "}
+              {RATE_LIMIT_PER_DAY.toLocaleString("en-US")} requests per day (the day resets at midnight UTC). Over the
+              limit you get status 429 with <Mono>retry_after</Mono> in seconds, also sent as the{" "}
+              <Mono>Retry-After</Mono> header. <Mono>X-RateLimit-Remaining</Mono> tells you how many requests are left
+              in the current minute.
+            </p>
+            <CodeBlock title="Request" code={`curl -i "${base}/companies" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response over the limit, status 429"
+              code={pretty({
+                error: {
+                  code: "rate_limit_exceeded",
+                  message: `Rate limit of ${RATE_LIMIT_PER_MINUTE} requests per minute reached. Retry in 31 seconds.`,
+                  retry_after: 31,
+                },
+              })}
+            />
+          </Section>
+
+          <Section id="errors" title="Errors">
+            <p>
+              Errors always have the same shape: an <Mono>error</Mono> object with a <Mono>code</Mono> and a{" "}
+              <Mono>message</Mono>.
+            </p>
+            <CodeBlock title="Request" code={`curl "${base}/companies/does-not-exist" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response, status 404"
+              code={pretty({ error: { code: "not_found", message: 'No company with the slug "does-not-exist".' } })}
+            />
+            <div className="overflow-x-auto rounded-lg border border-border bg-background">
+              <table className="w-full min-w-[480px] text-left">
+                <thead className="border-b border-border text-caption text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Code</th>
+                    <th className="px-3 py-2 font-medium">Meaning</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {ERRORS.map((error) => (
+                    <tr key={error.code}>
+                      <td className="px-3 py-2 font-mono text-caption">{error.status}</td>
+                      <td className="px-3 py-2 font-mono text-caption">{error.code}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{error.text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+
+          <Section id="pagination" title="Pagination">
+            <p>
+              Lists return up to <Mono>limit</Mono> companies (default {DEFAULT_PAGE_SIZE}, maximum {MAX_PAGE_SIZE}),
+              the <Mono>total</Mono> number of matches and a <Mono>next_cursor</Mono>. Pass it as <Mono>cursor</Mono>{" "}
+              with the same filters to get the next page. When <Mono>next_cursor</Mono> is null you have reached the
+              end.
+            </p>
+            <CodeBlock
+              title="Request"
+              code={`curl "${base}/companies?batch=W24&hiring=true&cursor=${EXAMPLE_LIST_META.next_cursor}" \\\n  ${AUTH}`}
+            />
+            <CodeBlock
+              title="Response, companies left out"
+              code={pretty({ data: [], next_cursor: encodeCursor(2 * DEFAULT_PAGE_SIZE), total: EXAMPLE_LIST_META.total }).replace(
+                '"data": []',
+                '"data": [ ... ]',
+              )}
+            />
+          </Section>
+
+          <Section id="list-companies" title="List companies">
+            <Endpoint path="/v1/companies" />
+            <p>
+              Returns companies that match every filter you send. Filters marked as list take several values separated
+              by commas, and a company matches when it has any of them.
+            </p>
+            <CodeBlock title="Request" code={`curl "${base}/companies?batch=W24&hiring=true&limit=1" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response"
+              code={pretty({ data: [EXAMPLE_COMPANY], next_cursor: encodeCursor(1), total: EXAMPLE_LIST_META.total })}
+              maxHeight={420}
+            />
+          </Section>
+
+          <Section id="filters" title="Filters">
+            <p>
+              All filters are optional query parameters of <Mono>/v1/companies</Mono>. Values of investor, industry,
+              tag, country and region must be written exactly as <Mono>/v1/filters</Mono> returns them.
+            </p>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-background">
+              {FILTERS.map((filter) => (
+                <li key={filter.name} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-3">
+                  <div className="min-w-0">
+                    <span className="font-mono font-medium">{filter.name}</span>
+                    <span className="ml-2 text-caption text-muted-foreground sm:ml-0 sm:block">{filter.type}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-muted-foreground">{filter.text}</p>
+                    <code className="mt-1 block break-all font-mono text-caption">
+                      curl "{base}/companies?{filter.example.replace(/ /g, "%20")}" {AUTH}
+                    </code>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <CodeBlock
+              title="Several filters together"
+              code={`curl "${base}/companies?industry=Fintech,B2B&country=United%20States&team_size_min=50&sort=-team_size" \\\n  ${AUTH}`}
+            />
+          </Section>
+
+          <Section id="get-company" title="Get a company">
+            <Endpoint path="/v1/companies/{slug}" />
+            <p>Returns one company by its slug, or a 404 error when there is none.</p>
+            <CodeBlock title="Request" code={`curl "${base}/companies/${EXAMPLE_COMPANY.slug}" \\\n  ${AUTH}`} />
+            <CodeBlock title="Response" code={pretty({ data: EXAMPLE_COMPANY })} maxHeight={420} />
+          </Section>
+
+          <Section id="filter-values" title="Filter values">
+            <Endpoint path="/v1/filters" />
+            <p>
+              Every value you can filter by, with the number of companies, for investor, batch, industry, country,
+              status and stage.
+            </p>
+            <CodeBlock title="Request" code={`curl "${base}/filters" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response, first three values of each list"
+              code={pretty({ data: EXAMPLE_FILTERS })}
+              maxHeight={420}
+            />
+          </Section>
+
+          <Section id="stats" title="Stats">
+            <Endpoint path="/v1/stats" />
+            <p>Totals for the whole database, by investor, by batch and by industry.</p>
+            <CodeBlock title="Request" code={`curl "${base}/stats" \\\n  ${AUTH}`} />
+            <CodeBlock
+              title="Response, first three values of each list"
+              code={pretty({ data: EXAMPLE_STATS })}
+              maxHeight={420}
+            />
+          </Section>
+        </main>
+      </div>
+      <SiteFooter />
+    </div>
+  );
+}
