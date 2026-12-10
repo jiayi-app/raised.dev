@@ -4,10 +4,11 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
 import { AdminImport } from "@/components/dashboard/admin-import";
+import { DataSources } from "@/components/dashboard/data-sources";
 import { ApiKeys } from "@/components/dashboard/api-keys";
 import { Playground } from "@/components/dashboard/playground";
 import { Usage } from "@/components/dashboard/usage";
-import { apiKeysQuery, filterOptionsQuery, isAdminQuery, usageQuery } from "@/lib/backed/queries";
+import { apiKeysQuery, filterOptionsQuery, importStatusQuery, isAdminQuery, usageQuery } from "@/lib/backed/queries";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       context.queryClient.ensureQueryData(usageQuery),
       context.queryClient.ensureQueryData(filterOptionsQuery),
       context.queryClient.ensureQueryData(isAdminQuery),
+      context.queryClient.ensureQueryData(importStatusQuery),
     ]);
   },
   component: Dashboard,
@@ -81,6 +83,7 @@ function Dashboard() {
         <ApiKeys />
         <Usage />
         <Playground apiKey={playgroundKey} onApiKeyChange={setPlaygroundKey} />
+        {isAdmin ? <DataSources /> : null}
         {isAdmin ? <AdminImport /> : null}
       </main>
     </div>

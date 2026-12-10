@@ -86,23 +86,33 @@ export type Database = {
       }
       companies: {
         Row: {
+          a16z_speedrun_cohort: string | null
           country: string | null
           domain: string | null
+          hq_state: string | null
           id: string
           industries: string[]
+          industry_group: string | null
+          investor_sources: NonNullable<Json>
           investors: string[]
           is_hiring: boolean
+          last_raise_amount: number | null
+          last_raise_date: string | null
           launched_at: string | null
           locations: string[]
           logo_url: string | null
           long_description: string | null
           name: string
+          name_norm: string | null
           one_liner: string | null
+          raises: NonNullable<Json>
           regions: string[]
           search: unknown
+          sec_cik: string | null
           slug: string
           source: string
           source_url: string | null
+          sources: string[]
           stage: string | null
           status: string
           tags: string[]
@@ -115,23 +125,33 @@ export type Database = {
         }
         ComputedFields: "company_json"
         Insert: {
+          a16z_speedrun_cohort?: string | null
           country?: string | null
           domain?: string | null
+          hq_state?: string | null
           id?: string
           industries?: string[]
+          industry_group?: string | null
+          investor_sources?: NonNullable<Json>
           investors?: string[]
           is_hiring?: boolean
+          last_raise_amount?: number | null
+          last_raise_date?: string | null
           launched_at?: string | null
           locations?: string[]
           logo_url?: string | null
           long_description?: string | null
           name: string
+          name_norm?: never
           one_liner?: string | null
+          raises?: NonNullable<Json>
           regions?: string[]
           search?: never
+          sec_cik?: string | null
           slug: string
           source?: string
           source_url?: string | null
+          sources?: string[]
           stage?: string | null
           status?: string
           tags?: string[]
@@ -142,23 +162,33 @@ export type Database = {
           yc_batch_original?: string | null
         }
         Update: {
+          a16z_speedrun_cohort?: string | null
           country?: string | null
           domain?: string | null
+          hq_state?: string | null
           id?: string
           industries?: string[]
+          industry_group?: string | null
+          investor_sources?: NonNullable<Json>
           investors?: string[]
           is_hiring?: boolean
+          last_raise_amount?: number | null
+          last_raise_date?: string | null
           launched_at?: string | null
           locations?: string[]
           logo_url?: string | null
           long_description?: string | null
           name?: string
+          name_norm?: never
           one_liner?: string | null
+          raises?: NonNullable<Json>
           regions?: string[]
           search?: never
+          sec_cik?: string | null
           slug?: string
           source?: string
           source_url?: string | null
+          sources?: string[]
           stage?: string | null
           status?: string
           tags?: string[]
@@ -167,6 +197,102 @@ export type Database = {
           website?: string | null
           yc_batch?: string | null
           yc_batch_original?: string | null
+        }
+        Relationships: []
+      }
+      form_d_days: {
+        Row: {
+          day: string
+          filings: number
+          final: boolean
+          listed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          filings?: number
+          final?: boolean
+          listed_at?: string
+        }
+        Update: {
+          day?: string
+          filings?: number
+          final?: boolean
+          listed_at?: string
+        }
+        Relationships: []
+      }
+      form_d_filings: {
+        Row: {
+          accession: string
+          attempts: number
+          cik: string
+          claimed_at: string | null
+          error: string | null
+          filed_date: string
+          form: string
+          issuer_name: string | null
+          processed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          accession: string
+          attempts?: number
+          cik: string
+          claimed_at?: string | null
+          error?: string | null
+          filed_date: string
+          form: string
+          issuer_name?: string | null
+          processed_at?: string | null
+          status?: string
+        }
+        Update: {
+          accession?: string
+          attempts?: number
+          cik?: string
+          claimed_at?: string | null
+          error?: string | null
+          filed_date?: string
+          form?: string
+          issuer_name?: string | null
+          processed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      import_runs: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          id: number
+          note: string | null
+          rows_inserted: number
+          rows_updated: number
+          source: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          note?: string | null
+          rows_inserted?: number
+          rows_updated?: number
+          source: string
+          started_at?: string
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          id?: never
+          note?: string | null
+          rows_inserted?: number
+          rows_updated?: number
+          source?: string
+          started_at?: string
         }
         Relationships: []
       }
@@ -220,6 +346,16 @@ export type Database = {
         }
         Returns: Json
       }
+      form_d_apply: { Args: { p_rows: Json }; Returns: Json }
+      form_d_claim: {
+        Args: { p_limit: number }
+        Returns: {
+          accession: string
+          cik: string
+          filed_date: string
+          form: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -227,12 +363,19 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_yc_companies: { Args: { p_rows: Json }; Returns: Json }
       merge_portfolio: { Args: { p_rows: Json }; Returns: Json }
+      merge_source_companies: {
+        Args: { p_investor: string; p_rows: Json; p_source: string }
+        Returns: Json
+      }
+      normalize_company_name: { Args: { p: string }; Returns: string }
       public_company_count: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
-      upsert_companies: { Args: { p_rows: Json }; Returns: number }
+      public_source_counts: { Args: Record<PropertyKey, never>; Returns: Json }
+      unique_company_slug: { Args: { p_name: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "user"

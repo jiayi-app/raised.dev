@@ -14,6 +14,9 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as ApiPublicJobsImportA16zRouteImport } from './routes/api/public/jobs/import-a16z'
+import { Route as ApiPublicJobsImportA16zSpeedrunRouteImport } from './routes/api/public/jobs/import-a16z-speedrun'
+import { Route as ApiPublicJobsImportFormDRouteImport } from './routes/api/public/jobs/import-form-d'
 import { Route as ApiPublicJobsImportYcRouteImport } from './routes/api/public/jobs/import-yc'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
 
@@ -41,6 +44,23 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicJobsImportA16zRoute = ApiPublicJobsImportA16zRouteImport.update({
+  id: '/api/public/jobs/import-a16z',
+  path: '/api/public/jobs/import-a16z',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicJobsImportA16zSpeedrunRoute =
+  ApiPublicJobsImportA16zSpeedrunRouteImport.update({
+    id: '/api/public/jobs/import-a16z-speedrun',
+    path: '/api/public/jobs/import-a16z-speedrun',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsImportFormDRoute =
+  ApiPublicJobsImportFormDRouteImport.update({
+    id: '/api/public/jobs/import-form-d',
+    path: '/api/public/jobs/import-form-d',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsImportYcRoute = ApiPublicJobsImportYcRouteImport.update({
   id: '/api/public/jobs/import-yc',
   path: '/api/public/jobs/import-yc',
@@ -57,6 +77,9 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
+  '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
+  '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
   '/api/public/jobs/import-yc': typeof ApiPublicJobsImportYcRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
 }
@@ -65,6 +88,9 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
+  '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
+  '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
   '/api/public/jobs/import-yc': typeof ApiPublicJobsImportYcRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
 }
@@ -75,6 +101,9 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
+  '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
+  '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
   '/api/public/jobs/import-yc': typeof ApiPublicJobsImportYcRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
 }
@@ -85,6 +114,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/dashboard'
+    | '/api/public/jobs/import-a16z'
+    | '/api/public/jobs/import-a16z-speedrun'
+    | '/api/public/jobs/import-form-d'
     | '/api/public/jobs/import-yc'
     | '/api/public/v1/$'
   fileRoutesByTo: FileRoutesByTo
@@ -93,6 +125,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/dashboard'
+    | '/api/public/jobs/import-a16z'
+    | '/api/public/jobs/import-a16z-speedrun'
+    | '/api/public/jobs/import-form-d'
     | '/api/public/jobs/import-yc'
     | '/api/public/v1/$'
   id:
@@ -102,6 +137,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/_authenticated/dashboard'
+    | '/api/public/jobs/import-a16z'
+    | '/api/public/jobs/import-a16z-speedrun'
+    | '/api/public/jobs/import-form-d'
     | '/api/public/jobs/import-yc'
     | '/api/public/v1/$'
   fileRoutesById: FileRoutesById
@@ -111,6 +149,9 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   DocsRoute: typeof DocsRoute
+  ApiPublicJobsImportA16zRoute: typeof ApiPublicJobsImportA16zRoute
+  ApiPublicJobsImportA16zSpeedrunRoute: typeof ApiPublicJobsImportA16zSpeedrunRoute
+  ApiPublicJobsImportFormDRoute: typeof ApiPublicJobsImportFormDRoute
   ApiPublicJobsImportYcRoute: typeof ApiPublicJobsImportYcRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
 }
@@ -152,6 +193,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/jobs/import-a16z': {
+      id: '/api/public/jobs/import-a16z'
+      path: '/api/public/jobs/import-a16z'
+      fullPath: '/api/public/jobs/import-a16z'
+      preLoaderRoute: typeof ApiPublicJobsImportA16zRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/import-a16z-speedrun': {
+      id: '/api/public/jobs/import-a16z-speedrun'
+      path: '/api/public/jobs/import-a16z-speedrun'
+      fullPath: '/api/public/jobs/import-a16z-speedrun'
+      preLoaderRoute: typeof ApiPublicJobsImportA16zSpeedrunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/import-form-d': {
+      id: '/api/public/jobs/import-form-d'
+      path: '/api/public/jobs/import-form-d'
+      fullPath: '/api/public/jobs/import-form-d'
+      preLoaderRoute: typeof ApiPublicJobsImportFormDRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/import-yc': {
       id: '/api/public/jobs/import-yc'
       path: '/api/public/jobs/import-yc'
@@ -185,6 +247,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   DocsRoute: DocsRoute,
+  ApiPublicJobsImportA16zRoute: ApiPublicJobsImportA16zRoute,
+  ApiPublicJobsImportA16zSpeedrunRoute: ApiPublicJobsImportA16zSpeedrunRoute,
+  ApiPublicJobsImportFormDRoute: ApiPublicJobsImportFormDRoute,
   ApiPublicJobsImportYcRoute: ApiPublicJobsImportYcRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
 }

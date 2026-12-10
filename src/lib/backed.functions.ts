@@ -6,14 +6,29 @@ import type { Database } from "@/integrations/supabase/types";
 import { generateApiKey, sha256Hex } from "./backed/keys";
 import { MAX_ACTIVE_KEYS } from "./backed/limits";
 import { parsePortfolioCsv } from "./backed/normalize";
+import type { ImportSource } from "./backed/sources";
 
 export type FilterValue = { value: string; count: number };
-export type FilterOptions = Record<"investor" | "batch" | "industry" | "country" | "status" | "stage", FilterValue[]>;
+export type FilterOptions = Record<
+  "investor" | "source" | "batch" | "industry" | "country" | "hq_state" | "status" | "stage",
+  FilterValue[]
+>;
 
-const EMPTY_FILTERS: FilterOptions = { investor: [], batch: [], industry: [], country: [], status: [], stage: [] };
+const EMPTY_FILTERS: FilterOptions = {
+  investor: [],
+  source: [],
+  batch: [],
+  industry: [],
+  country: [],
+  hq_state: [],
+  status: [],
+  stage: [],
+};
 
-/** Live number of companies for the landing page. Null when it cannot be read. */
-export const getCompanyCount = createServerFn({ method: "GET" }).handler(async (): Promise<number | null> => {
+export type SourceCounts = { total: number; yc: number; a16z: number; a16z_speedrun: number; sec_recent: number };
+
+/** Live company counts per source for the landing page. Null when they cannot be read. */
+export const getCompanyCounts = createServerFn({ method: "GET" }).handler(async (): Promise<SourceCounts | null> => {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) return null;
@@ -28,12 +43,19 @@ export const getCompanyCount = createServerFn({ method: "GET" }).handler(async (
       },
     },
   });
-  const { data, error } = await client.rpc("public_company_count");
-  if (error) {
-    console.error("[company-count]", error.message);
+  const { data, error } = await client.rpc("public_source_counts");
+  if (error || !data) {
+    console.error("[company-counts]", error?.message);
     return null;
   }
-  return typeof data === "number" ? data : null;
+  const counts = data as unknown as Partial<SourceCounts>;
+  return {
+    total: Number(counts.total ?? 0),
+    yc: Number(counts.yc ?? 0),
+    a16z: Number(counts.a16z ?? 0),
+    a16z_speedrun: Number(counts.a16z_speedrun ?? 0),
+    sec_recent: Number(counts.sec_recent ?? 0),
+  };
 });
 
 export type CreateKeyResult =
@@ -130,4 +152,62 @@ export const importPortfolioCsv = createServerFn({ method: "POST" })
       inserted += counts.inserted;
     }
     return { ok: true, merged, inserted, skipped: parsed.skipped.slice(0, 50) };
+  });
+
+export type ImportRunStatus = {
+  source: ImportSource;
+  started_at: string | null;
+  finished_at: string | null;
+  rows_inserted: number;
+  rows_updated: number;
+  error: string | null;
+  note: string | null;
+};
+
+const SOURCE_IDS = ["yc", "a16z", "a16z_speedrun", "sec_form_d"] as const satisfies readonly ImportSource[];
+
+/** Admin only: the most recent run of each importer. */
+export const getImportStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ImportRunStatus[]> => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (isAdmin !== true) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return Promise.all(
+      SOURCE_IDS.map(async (source): Promise<ImportRunStatus> => {
+        const { data } = await supabaseAdmin
+          .from("import_runs")
+          .select("started_at, finished_at, rows_inserted, rows_updated, error, note")
+          .eq("source", source)
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        return {
+          source,
+          started_at: data?.started_at ?? null,
+          finished_at: data?.finished_at ?? null,
+          rows_inserted: data?.rows_inserted ?? 0,
+          rows_updated: data?.rows_updated ?? 0,
+          error: data?.error ?? null,
+          note: data?.note ?? null,
+        };
+      }),
+    );
+  });
+
+export type RunImportResult = { ok: boolean; error?: string };
+
+/** Admin only: runs one importer now. Long imports do part of the work and continue on the next run. */
+export const runImportNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ source: z.enum(SOURCE_IDS) }).parse(d))
+  .handler(async ({ data, context }): Promise<RunImportResult> => {
+    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError || isAdmin !== true) return { ok: false, error: "Only admins can run importers." };
+    const { runImport } = await import("./backed/importers.server");
+    const outcome = await runImport(data.source, { budgetMs: 25_000 });
+    return outcome.ok ? { ok: true } : { ok: false, error: outcome.error ?? "The import failed." };
   });

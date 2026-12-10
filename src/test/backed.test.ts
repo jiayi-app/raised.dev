@@ -117,3 +117,123 @@ describe("GET /v1/companies query", () => {
     expect(parseCompanyQuery(new URLSearchParams(`cursor=${encodeCursor(50)}`))).toMatchObject({ ok: true, offset: 50 });
   });
 });
+
+import {
+  formDUrl,
+  parseA16zList,
+  parseFormD,
+  parseFormDSearch,
+  parseSpeedrunDetail,
+  parseSpeedrunList,
+} from "@/lib/backed/parsers";
+
+describe("a16z investment list", () => {
+  it("keeps company names and drops blanks, placeholders and repeats", () => {
+    const html = `<nav><li>Menu</li></nav><div id="section--0"><ul>
+      <li>0x</li><li>[untitled]</li><li> Rigetti &amp; Co </li><li></li><li>Hilbert&#8217;s AI</li><li>0x</li></ul></div>`;
+    expect(parseA16zList(html)).toEqual(["0x", "Rigetti & Co", "Hilbert’s AI"]);
+  });
+});
+
+describe("a16z speedrun pages", () => {
+  const page = (props: unknown) =>
+    `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: props } })}</script></html>`;
+
+  it("reads companies and cohorts from the embedded data", () => {
+    const list = parseSpeedrunList(
+      page({
+        list: {
+          companies: [
+            { slug: "acme", name: "Acme", oneLiner: "Rockets", industries: ["Dev Tools"], location: "Palo Alto, California", cohort: "SR007", teamSize: 2 },
+            { name: "No slug" },
+          ],
+        },
+        options: { cohorts: ["SR006", "SR007"] },
+      }),
+    );
+    expect(list?.cohorts).toEqual(["SR006", "SR007"]);
+    expect(list?.companies).toHaveLength(1);
+    expect(list?.companies[0]?.row).toMatchObject({
+      name: "Acme",
+      source_url: "https://speedrun.a16z.com/companies/acme",
+      one_liner: "Rockets",
+      cohort: "SR007",
+      locations: ["Palo Alto, California"],
+      team_size: 2,
+    });
+    expect(parseSpeedrunList("<html></html>")).toBeNull();
+  });
+
+  it("reads website and description from a company page", () => {
+    expect(parseSpeedrunDetail(page({ company: { websiteUrl: "https://www.acme.io/", description: ["One.", "Two."] } }))).toEqual({
+      website: "https://www.acme.io/",
+      domain: "acme.io",
+      long_description: "One.\n\nTwo.",
+    });
+  });
+});
+
+describe("SEC Form D", () => {
+  const xml = `<?xml version="1.0"?><edgarSubmission><submissionType>D</submissionType>
+    <primaryIssuer><cik>0002167003</cik><entityName>Smith &amp; Co Labs, Inc.</entityName>
+      <issuerAddress><city>WASHINGTON</city><stateOrCountry>DC</stateOrCountry></issuerAddress></primaryIssuer>
+    <issuerList><issuer><cik>0002167032</cik><entityName>Other Issuer LLC</entityName>
+      <issuerAddress><stateOrCountry>NY</stateOrCountry></issuerAddress></issuer></issuerList>
+    <offeringData><industryGroup><industryGroupType>Other Technology</industryGroupType></industryGroup>
+      <typeOfFiling><dateOfFirstSale><value>2026-11-02</value></dateOfFirstSale></typeOfFiling>
+      <offeringSalesAmounts><totalOfferingAmount>Indefinite</totalOfferingAmount><totalAmountSold>48172968</totalAmountSold></offeringSalesAmounts>
+    </offeringData></edgarSubmission>`;
+
+  it("reads the primary issuer, industry group, amounts and first sale date", () => {
+    expect(parseFormD(xml)).toEqual({
+      cik: "2167003",
+      name: "Smith & Co Labs, Inc.",
+      state: "DC",
+      industryGroup: "Other Technology",
+      amountOffered: null,
+      amountSold: 48172968,
+      dateOfFirstSale: "2026-11-02",
+    });
+    expect(parseFormD("<edgarSubmission></edgarSubmission>")).toBeNull();
+  });
+
+  it("lists D and D/A filings from a search page and builds the filing link", () => {
+    const page = parseFormDSearch({
+      hits: {
+        total: { value: 230 },
+        hits: [
+          { _source: { adsh: "0002169641-26-000001", ciks: ["0002169641"], display_names: ["I BUILD X, INC.  (CIK 0002169641)"], form: "D", file_date: "2026-12-10" } },
+          { _source: { adsh: "0000000001-26-000002", ciks: ["0000000001"], form: "10-K", file_date: "2026-12-10" } },
+        ],
+      },
+    });
+    expect(page.total).toBe(230);
+    expect(page.filings).toEqual([
+      { accession: "0002169641-26-000001", cik: "2169641", issuer_name: "I BUILD X, INC.", form: "D", filed_date: "2026-12-10" },
+    ]);
+    expect(formDUrl("2169641", "0002169641-26-000001")).toBe(
+      "https://www.sec.gov/Archives/edgar/data/2169641/000216964126000001/xslFormDX01/primary_doc.xml",
+    );
+  });
+});
+
+describe("raise filters", () => {
+  it("reads raise dates, amounts, source and state", () => {
+    const query = parseCompanyQuery(
+      new URLSearchParams("raised_after=2026-11-01&raised_min=1000000&source=SEC_FORM_D&hq_state=ca,ny&sort=-last_raise_date&investor=a16z,a16z speedrun"),
+    );
+    expect(query).toMatchObject({
+      ok: true,
+      params: {
+        raised_after: "2026-11-01",
+        raised_min: 1000000,
+        source: ["sec_form_d"],
+        hq_state: ["CA", "NY"],
+        sort: "-last_raise_date",
+        investor: ["a16z", "a16z speedrun"],
+      },
+    });
+    expect(parseCompanyQuery(new URLSearchParams("raised_after=soon"))).toMatchObject({ ok: false, code: "invalid_parameter" });
+    expect(parseCompanyQuery(new URLSearchParams("raised_max=lots"))).toMatchObject({ ok: false, code: "invalid_parameter" });
+  });
+});

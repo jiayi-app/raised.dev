@@ -12,6 +12,7 @@ import {
   RATE_LIMIT_PER_MINUTE,
 } from "@/lib/backed/limits";
 import { encodeCursor } from "@/lib/backed/query";
+import { DATA_SOURCES } from "@/lib/backed/sources";
 
 const TITLE = "API documentation | Backed";
 const DESCRIPTION =
@@ -42,25 +43,32 @@ const NAV = [
   { id: "get-company", label: "Get a company" },
   { id: "filter-values", label: "Filter values" },
   { id: "stats", label: "Stats" },
+  { id: "data-sources", label: "Data sources" },
 ];
 
 const FILTERS: { name: string; type: string; text: string; example: string }[] = [
   { name: "q", type: "text", text: "Full-text search in name, one-liner and description. Sorted by relevance unless sort is set.", example: "q=developer tools" },
-  { name: "investor", type: "list", text: "Backed by any of these investors.", example: "investor=Y Combinator" },
+  { name: "investor", type: "list", text: "Backed by any of these investors, for example Y Combinator, a16z or a16z speedrun.", example: "investor=a16z,a16z speedrun" },
+  { name: "source", type: "list", text: "Came from any of these data sources: yc, a16z, a16z_speedrun, sec_form_d.", example: "source=sec_form_d" },
   { name: "batch", type: "list", text: "Y Combinator batch in short form: W, S, F or X (spring) plus the year.", example: "batch=W24,S24" },
   { name: "industry", type: "list", text: "In any of these industries.", example: "industry=Fintech,B2B" },
   { name: "tag", type: "list", text: "Has any of these tags.", example: "tag=AI" },
   { name: "country", type: "list", text: "Country of the main location.", example: "country=United States" },
   { name: "location", type: "list", text: "Any location contains this text. Not case-sensitive.", example: "location=London" },
   { name: "region", type: "list", text: "In any of these regions.", example: "region=Europe" },
-  { name: "status", type: "list", text: "Active, Acquired, Public or Inactive.", example: "status=Active" },
+  { name: "hq_state", type: "list", text: "Headquarters state or country code as stated in the SEC filing, for example CA or NY.", example: "hq_state=CA,NY" },
+  { name: "status", type: "list", text: "Active, Acquired, Public, Inactive, or Unknown when the source does not say.", example: "status=Active" },
   { name: "stage", type: "list", text: "Company stage, for example Early or Growth.", example: "stage=Growth" },
   { name: "hiring", type: "true or false", text: "Whether the company is hiring.", example: "hiring=true" },
   { name: "team_size_min", type: "number", text: "At least this many people.", example: "team_size_min=10" },
   { name: "team_size_max", type: "number", text: "At most this many people.", example: "team_size_max=50" },
   { name: "launched_after", type: "date", text: "Launched on or after this date.", example: "launched_after=2024-01-01" },
   { name: "launched_before", type: "date", text: "Launched on or before this date.", example: "launched_before=2024-12-31" },
-  { name: "sort", type: "text", text: "name, team_size or launched_at for ascending order; add a leading minus for descending. Default: newest first (-launched_at).", example: "sort=-team_size" },
+  { name: "raised_after", type: "date", text: "Latest SEC Form D filing on or after this date.", example: "raised_after=2026-11-01" },
+  { name: "raised_before", type: "date", text: "Latest SEC Form D filing on or before this date.", example: "raised_before=2026-11-30" },
+  { name: "raised_min", type: "number", text: "Amount sold in the latest filing, in US dollars, at least this much.", example: "raised_min=1000000" },
+  { name: "raised_max", type: "number", text: "Amount sold in the latest filing, in US dollars, at most this much.", example: "raised_max=50000000" },
+  { name: "sort", type: "text", text: "name, team_size, launched_at or last_raise_date for ascending order; add a leading minus for descending. Default: newest first (-launched_at).", example: "sort=-last_raise_date" },
   { name: "limit", type: "number", text: `Page size. Default ${DEFAULT_PAGE_SIZE}, maximum ${MAX_PAGE_SIZE}.`, example: "limit=50" },
   { name: "cursor", type: "text", text: "The next_cursor value of the previous page.", example: `cursor=${encodeCursor(DEFAULT_PAGE_SIZE)}` },
 ];
@@ -239,7 +247,7 @@ function Docs() {
           <Section id="filters" title="Filters">
             <p>
               All filters are optional query parameters of <Mono>/v1/companies</Mono>. Values of investor, industry,
-              tag, country and region must be written exactly as <Mono>/v1/filters</Mono> returns them.
+              tag, country, region and source must be written exactly as <Mono>/v1/filters</Mono> returns them.
             </p>
             <ul className="divide-y divide-border rounded-lg border border-border bg-background">
               {FILTERS.map((filter) => (
@@ -273,8 +281,8 @@ function Docs() {
           <Section id="filter-values" title="Filter values">
             <Endpoint path="/v1/filters" />
             <p>
-              Every value you can filter by, with the number of companies, for investor, batch, industry, country,
-              status and stage.
+              Every value you can filter by, with the number of companies, for investor, source, batch, industry,
+              country, hq_state, status and stage, plus how many companies raised in the last 30 and 90 days.
             </p>
             <CodeBlock title="Request" code={`curl "${base}/filters" \\\n  ${AUTH}`} />
             <CodeBlock
@@ -286,12 +294,56 @@ function Docs() {
 
           <Section id="stats" title="Stats">
             <Endpoint path="/v1/stats" />
-            <p>Totals for the whole database, by investor, by batch and by industry.</p>
+            <p>
+              Totals for the whole database, by investor, by source, by batch and by industry, plus how many companies
+              raised in the last 30 and 90 days.
+            </p>
             <CodeBlock title="Request" code={`curl "${base}/stats" \\\n  ${AUTH}`} />
             <CodeBlock
               title="Response, first three values of each list"
               code={pretty({ data: EXAMPLE_STATS })}
               maxHeight={420}
+            />
+          </Section>
+
+          <Section id="data-sources" title="Data sources">
+            <p>
+              Backed only stores what each source states. A field a source does not provide stays empty, and every
+              company lists where it came from in <Mono>sources</Mono> and <Mono>investor_sources</Mono>. Each source
+              is refreshed once a day.
+            </p>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-background">
+              {DATA_SOURCES.map((source) => (
+                <li key={source.id} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-3">
+                  <div className="min-w-0">
+                    <span className="font-medium">{source.label}</span>
+                    <span className="ml-2 font-mono text-caption text-muted-foreground sm:ml-0 sm:block">
+                      {source.id}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-muted-foreground">{source.provides}</p>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 block break-all font-mono text-caption text-primary hover:underline"
+                    >
+                      {source.url}
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p>
+              Raise fields (<Mono>last_raise_date</Mono>, <Mono>last_raise_amount</Mono>, <Mono>raises</Mono>,{" "}
+              <Mono>industry_group</Mono>, <Mono>hq_state</Mono>) come from SEC Form D filings. Each entry in{" "}
+              <Mono>raises</Mono> is one filing with its filing date, amount sold, amount offered and a link to the
+              filing. Amounts a filing states as indefinite are null.
+            </p>
+            <CodeBlock
+              title="Companies with a filing since a date, newest first"
+              code={`curl "${base}/companies?raised_after=2026-11-01&sort=-last_raise_date" \\\n  ${AUTH}`}
             />
           </Section>
         </main>

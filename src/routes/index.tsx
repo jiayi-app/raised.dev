@@ -5,7 +5,7 @@ import { CodeBlock } from "@/components/code-block";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { useApiBase } from "@/hooks/use-api-base";
 import { EXAMPLE_COMPANY_SHORT, EXAMPLE_LIST_META } from "@/lib/backed/examples";
-import { companyCountQuery } from "@/lib/backed/queries";
+import { companyCountsQuery } from "@/lib/backed/queries";
 
 const TITLE = "Backed: every VC-backed startup, one API";
 const DESCRIPTION =
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(companyCountQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(companyCountsQuery),
   component: Landing,
   errorComponent: () => (
     <div className="p-8 text-center">
@@ -48,7 +48,7 @@ const STEPS = [
 const RESPONSE = JSON.stringify({ data: [EXAMPLE_COMPANY_SHORT], ...EXAMPLE_LIST_META }, null, 2);
 
 function Landing() {
-  const { data: count } = useSuspenseQuery(companyCountQuery);
+  const { data: counts } = useSuspenseQuery(companyCountsQuery);
   const apiBase = useApiBase();
   const curl = `curl "${apiBase}/companies?batch=W24&hiring=true" \\\n  -H "Authorization: Bearer bk_your_api_key"`;
 
@@ -57,10 +57,10 @@ function Landing() {
       <SiteHeader />
       <main className="flex-1">
         <section className="mx-auto max-w-5xl px-4 pb-10 pt-12 sm:pb-14 sm:pt-20">
-          {count !== null ? (
+          {counts ? (
             <p data-testid="company-count" className="mb-4 text-caption text-muted-foreground">
-              <span className="font-medium text-foreground">{count.toLocaleString("en-US")}</span> companies in the
-              database right now
+              <span className="font-medium text-foreground">{counts.total.toLocaleString("en-US")}</span> companies in
+              the database right now
             </p>
           ) : null}
           <h1 className="max-w-2xl text-landing-sm sm:text-landing">Every VC-backed startup. One API.</h1>
@@ -76,6 +76,26 @@ function Landing() {
             </Button>
           </div>
         </section>
+
+        {counts ? (
+          <section aria-label="Companies by source" className="mx-auto max-w-5xl px-4 pb-10">
+            <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-background md:grid-cols-4">
+              {[
+                { label: "Y Combinator", value: counts.yc, testId: "count-yc" },
+                { label: "a16z", value: counts.a16z, testId: "count-a16z" },
+                { label: "a16z speedrun", value: counts.a16z_speedrun, testId: "count-speedrun" },
+                { label: "SEC raises, last 90 days", value: counts.sec_recent, testId: "count-sec" },
+              ].map((item) => (
+                <div key={item.label} className="-mb-px -mr-px border-b border-r border-border px-4 py-3">
+                  <dt className="text-caption text-muted-foreground">{item.label}</dt>
+                  <dd data-testid={item.testId} className="mt-0.5 text-subtitle tabular-nums">
+                    {item.value.toLocaleString("en-US")}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
 
         <section aria-label="Example request" className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-3 px-4 lg:grid-cols-2">
           <CodeBlock title="Request" code={curl} />

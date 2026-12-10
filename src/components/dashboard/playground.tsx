@@ -13,6 +13,7 @@ const SELECT_CLASS =
 
 const DROPDOWNS: { param: keyof FilterOptions; label: string }[] = [
   { param: "investor", label: "Investor" },
+  { param: "source", label: "Source" },
   { param: "batch", label: "Batch" },
   { param: "industry", label: "Industry" },
   { param: "country", label: "Country" },

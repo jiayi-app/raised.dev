@@ -1,10 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { getCompanyCount, getFilterOptions } from "@/lib/backed.functions";
+import { getCompanyCounts, getFilterOptions, getImportStatus } from "@/lib/backed.functions";
 
-export const companyCountQuery = queryOptions({
-  queryKey: ["company-count"],
-  queryFn: () => getCompanyCount(),
+export const companyCountsQuery = queryOptions({
+  queryKey: ["company-counts"],
+  queryFn: () => getCompanyCounts(),
   staleTime: 5 * 60_000,
 });
 
@@ -56,4 +56,9 @@ export const isAdminQuery = queryOptions({
     const { data } = await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
     return data === true;
   },
+});
+
+export const importStatusQuery = queryOptions({
+  queryKey: ["import-status"],
+  queryFn: () => getImportStatus(),
 });

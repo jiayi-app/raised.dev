@@ -11,9 +11,20 @@ export const LIST_FILTERS = [
   "region",
   "status",
   "stage",
+  "source",
+  "hq_state",
 ] as const;
 
-export const SORTS = ["name", "-name", "team_size", "-team_size", "launched_at", "-launched_at"] as const;
+export const SORTS = [
+  "name",
+  "-name",
+  "team_size",
+  "-team_size",
+  "launched_at",
+  "-launched_at",
+  "last_raise_date",
+  "-last_raise_date",
+] as const;
 
 const KNOWN = new Set<string>([
   ...LIST_FILTERS,
@@ -23,6 +34,10 @@ const KNOWN = new Set<string>([
   "team_size_max",
   "launched_after",
   "launched_before",
+  "raised_after",
+  "raised_before",
+  "raised_min",
+  "raised_max",
   "sort",
   "limit",
   "cursor",
@@ -69,6 +84,8 @@ export function parseCompanyQuery(search: URLSearchParams): CompanyQuery {
     if (values.length > 20 || values.some((v) => v.length > 100)) return bad(`"${key}" has too many or too long values.`);
     if (key === "batch") values = values.map((v) => v.toUpperCase());
     if (key === "status" || key === "stage") values = values.map(capitalize);
+    if (key === "hq_state") values = values.map((v) => v.toUpperCase());
+    if (key === "source") values = values.map((v) => v.toLowerCase());
     params[key] = values;
   }
 
@@ -99,10 +116,26 @@ export function parseCompanyQuery(search: URLSearchParams): CompanyQuery {
     params[key] = new Date(time).toISOString();
   }
 
+  for (const key of ["raised_after", "raised_before"] as const) {
+    const raw = search.get(key);
+    if (raw === null) continue;
+    const time = Date.parse(raw);
+    if (Number.isNaN(time)) return bad(`"${key}" must be a date such as 2026-11-01.`);
+    params[key] = new Date(time).toISOString().slice(0, 10);
+  }
+
+  for (const key of ["raised_min", "raised_max"] as const) {
+    const raw = search.get(key);
+    if (raw === null) continue;
+    if (!/^\d{1,15}$/.test(raw)) return bad(`"${key}" must be a whole number of US dollars.`);
+    params[key] = Number(raw);
+  }
+
   const sort = search.get("sort");
   if (sort !== null) {
     if (!(SORTS as readonly string[]).includes(sort)) return bad(`"sort" must be one of ${SORTS.join(", ")}.`);
-    params["sort"] = sort;
+    // The database reads a bare last_raise_date as newest first, so ascending is sent with a plus.
+    params["sort"] = sort === "last_raise_date" ? "+last_raise_date" : sort;
   } else {
     params["sort"] = q ? "relevance" : "-launched_at";
   }
