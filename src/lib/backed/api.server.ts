@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { API_KEY_PATTERN, sha256Hex } from "./keys";
 import { RATE_LIMIT_PER_DAY, RATE_LIMIT_PER_MINUTE } from "./limits";
-import { encodeCursor, parseCompanyQuery } from "./query";
+import { encodeCursor, parseCompanyQuery, parseFoundersQuery, type CompanyQuery } from "./query";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -39,7 +39,12 @@ type Routed = { endpoint: string; run: (url: URL) => Promise<Response> };
 function route(splat: string): Routed {
   const parts = splat.split("/").filter(Boolean);
   const [first, second] = parts;
-  if (first === "companies" && parts.length === 1) return { endpoint: "/v1/companies", run: listCompanies };
+  if (first === "companies" && parts.length === 1) {
+    return { endpoint: "/v1/companies", run: (url) => list("api_list_companies", parseCompanyQuery(url.searchParams)) };
+  }
+  if (first === "founders" && parts.length === 1) {
+    return { endpoint: "/v1/founders", run: (url) => list("api_list_founders", parseFoundersQuery(url.searchParams)) };
+  }
   if (first === "companies" && second && parts.length === 2) {
     return { endpoint: "/v1/companies/{slug}", run: () => getCompany(decodeURIComponent(second)) };
   }
@@ -51,10 +56,9 @@ function route(splat: string): Routed {
   };
 }
 
-async function listCompanies(url: URL): Promise<Response> {
-  const query = parseCompanyQuery(url.searchParams);
+async function list(fn: "api_list_companies" | "api_list_founders", query: CompanyQuery): Promise<Response> {
   if (!query.ok) return fail(400, query.code, query.message);
-  const { data, error } = await supabaseAdmin.rpc("api_list_companies", { p: query.params });
+  const { data, error } = await supabaseAdmin.rpc(fn, { p: query.params });
   if (error) throw error;
   const result = data as unknown as { data: unknown[]; total: number };
   const next = query.offset + result.data.length;

@@ -15,6 +15,27 @@
       "when": 1796904598442,
       "tag": "0001_data_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796905440065,
+      "tag": "0002_yc_enrichment",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796905643807,
+      "tag": "0003_yc_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796905878483,
+      "tag": "0004_founder_field_order",
+      "breakpoints": true
     }
   ]
 }

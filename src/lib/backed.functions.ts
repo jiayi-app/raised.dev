@@ -164,16 +164,47 @@ export type ImportRunStatus = {
   note: string | null;
 };
 
-const SOURCE_IDS = ["yc", "a16z", "a16z_speedrun", "sec_form_d"] as const satisfies readonly ImportSource[];
+/** How complete the Y Combinator data is: stored companies against the dataset's own count, and enrichment progress. */
+export type YcCompleteness = {
+  stored: number;
+  dataset_total: number | null;
+  enriched: number;
+  failed: number;
+};
 
-/** Admin only: the most recent run of each importer. */
+export type ImportStatus = { runs: ImportRunStatus[]; yc: YcCompleteness | null };
+
+const SOURCE_IDS = ["yc", "yc_enrich", "a16z", "a16z_speedrun", "sec_form_d"] as const satisfies readonly ImportSource[];
+
+/** Admin only: the most recent run of each importer, and how complete the YC data is. */
 export const getImportStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<ImportRunStatus[]> => {
+  .handler(async ({ context }): Promise<ImportStatus> => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (isAdmin !== true) return [];
+    if (isAdmin !== true) return { runs: [], yc: null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return Promise.all(
+
+    const [{ data: progressData }, { data: lastYc }] = await Promise.all([
+      supabaseAdmin.rpc("enrich_yc_progress"),
+      supabaseAdmin
+        .from("import_runs")
+        .select("details")
+        .eq("source", "yc")
+        .not("details", "is", null)
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const progress = (progressData ?? {}) as { total?: number; enriched?: number; failed?: number };
+    const datasetTotal = (lastYc?.details as { dataset_total?: unknown } | null)?.dataset_total;
+    const yc: YcCompleteness = {
+      stored: Number(progress.total ?? 0),
+      dataset_total: typeof datasetTotal === "number" ? datasetTotal : null,
+      enriched: Number(progress.enriched ?? 0),
+      failed: Number(progress.failed ?? 0),
+    };
+
+    const runs = await Promise.all(
       SOURCE_IDS.map(async (source): Promise<ImportRunStatus> => {
         const { data } = await supabaseAdmin
           .from("import_runs")
@@ -193,6 +224,7 @@ export const getImportStatus = createServerFn({ method: "GET" })
         };
       }),
     );
+    return { runs, yc };
   });
 
 export type RunImportResult = { ok: boolean; error?: string };

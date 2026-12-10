@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as ApiPublicJobsEnrichYcRouteImport } from './routes/api/public/jobs/enrich-yc'
 import { Route as ApiPublicJobsImportA16zRouteImport } from './routes/api/public/jobs/import-a16z'
 import { Route as ApiPublicJobsImportA16zSpeedrunRouteImport } from './routes/api/public/jobs/import-a16z-speedrun'
 import { Route as ApiPublicJobsImportFormDRouteImport } from './routes/api/public/jobs/import-form-d'
@@ -43,6 +44,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicJobsEnrichYcRoute = ApiPublicJobsEnrichYcRouteImport.update({
+  id: '/api/public/jobs/enrich-yc',
+  path: '/api/public/jobs/enrich-yc',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicJobsImportA16zRoute = ApiPublicJobsImportA16zRouteImport.update({
   id: '/api/public/jobs/import-a16z',
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/enrich-yc': typeof ApiPublicJobsEnrichYcRoute
   '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
   '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
   '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/enrich-yc': typeof ApiPublicJobsEnrichYcRoute
   '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
   '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
   '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/jobs/enrich-yc': typeof ApiPublicJobsEnrichYcRoute
   '/api/public/jobs/import-a16z': typeof ApiPublicJobsImportA16zRoute
   '/api/public/jobs/import-a16z-speedrun': typeof ApiPublicJobsImportA16zSpeedrunRoute
   '/api/public/jobs/import-form-d': typeof ApiPublicJobsImportFormDRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/dashboard'
+    | '/api/public/jobs/enrich-yc'
     | '/api/public/jobs/import-a16z'
     | '/api/public/jobs/import-a16z-speedrun'
     | '/api/public/jobs/import-form-d'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/dashboard'
+    | '/api/public/jobs/enrich-yc'
     | '/api/public/jobs/import-a16z'
     | '/api/public/jobs/import-a16z-speedrun'
     | '/api/public/jobs/import-form-d'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/_authenticated/dashboard'
+    | '/api/public/jobs/enrich-yc'
     | '/api/public/jobs/import-a16z'
     | '/api/public/jobs/import-a16z-speedrun'
     | '/api/public/jobs/import-form-d'
@@ -149,6 +161,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   DocsRoute: typeof DocsRoute
+  ApiPublicJobsEnrichYcRoute: typeof ApiPublicJobsEnrichYcRoute
   ApiPublicJobsImportA16zRoute: typeof ApiPublicJobsImportA16zRoute
   ApiPublicJobsImportA16zSpeedrunRoute: typeof ApiPublicJobsImportA16zSpeedrunRoute
   ApiPublicJobsImportFormDRoute: typeof ApiPublicJobsImportFormDRoute
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/jobs/enrich-yc': {
+      id: '/api/public/jobs/enrich-yc'
+      path: '/api/public/jobs/enrich-yc'
+      fullPath: '/api/public/jobs/enrich-yc'
+      preLoaderRoute: typeof ApiPublicJobsEnrichYcRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/import-a16z': {
       id: '/api/public/jobs/import-a16z'
@@ -247,6 +267,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   DocsRoute: DocsRoute,
+  ApiPublicJobsEnrichYcRoute: ApiPublicJobsEnrichYcRoute,
   ApiPublicJobsImportA16zRoute: ApiPublicJobsImportA16zRoute,
   ApiPublicJobsImportA16zSpeedrunRoute: ApiPublicJobsImportA16zSpeedrunRoute,
   ApiPublicJobsImportFormDRoute: ApiPublicJobsImportFormDRoute,

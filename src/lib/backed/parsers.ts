@@ -202,3 +202,71 @@ export function formDUrl(cik: string, accession: string, rendered = true): strin
   const folder = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, "")}`;
   return rendered ? `${folder}/xslFormDX01/primary_doc.xml` : `${folder}/primary_doc.xml`;
 }
+
+// --- YC company pages -------------------------------------------------------------------
+
+export type YcFounder = {
+  name: string;
+  title: string | null;
+  bio: string | null;
+  linkedin_url: string | null;
+  twitter_url: string | null;
+};
+
+export type YcPage = {
+  slug: string;
+  founders: YcFounder[];
+  year_founded: number | null;
+  linkedin_url: string | null;
+  twitter_url: string | null;
+  github_url: string | null;
+  crunchbase_url: string | null;
+  facebook_url: string | null;
+  open_jobs: number | null;
+  primary_partner: string | null;
+};
+
+/** Reads the company object a YC company page embeds in its data-page attribute. Missing values stay null. */
+export function parseYcCompanyPage(html: string): YcPage | null {
+  const match = /\sdata-page="([^"]*)"/.exec(html);
+  if (!match) return null;
+  let props: Record<string, unknown> | null;
+  try {
+    props = record(record(JSON.parse(decodeEntities(match[1] ?? "")))?.["props"]);
+  } catch {
+    return null;
+  }
+  const company = record(props?.["company"]);
+  const slug = text(company?.["slug"]);
+  if (!company || !slug) return null;
+
+  const founders: YcFounder[] = [];
+  const listed = company["founders"];
+  for (const item of Array.isArray(listed) ? listed : []) {
+    const founder = record(item);
+    const name = text(founder?.["full_name"]);
+    if (!founder || !name) continue;
+    founders.push({
+      name,
+      title: text(founder["title"]),
+      bio: text(founder["founder_bio"]),
+      linkedin_url: text(founder["linkedin_url"]),
+      twitter_url: text(founder["twitter_url"]),
+    });
+  }
+
+  const year = company["year_founded"];
+  const jobs = props?.["jobPostings"];
+  return {
+    slug,
+    founders,
+    year_founded: typeof year === "number" && Number.isInteger(year) && year > 1800 && year < 2200 ? year : null,
+    linkedin_url: text(company["linkedin_url"]),
+    twitter_url: text(company["twitter_url"]),
+    github_url: text(company["github_url"]),
+    crunchbase_url: text(company["cb_url"]),
+    facebook_url: text(company["fb_url"]),
+    open_jobs: Array.isArray(jobs) ? jobs.length : null,
+    primary_partner: text(record(company["primary_group_partner"])?.["full_name"]),
+  };
+}

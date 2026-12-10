@@ -10,8 +10,14 @@ export const EXAMPLE_COMPANY = {
   "investors": [
     "Y Combinator"
   ],
+  "investor_sources": {
+    "Y Combinator": "https://www.ycombinator.com/companies/raindrop"
+  },
   "yc_batch": "W24",
   "yc_batch_original": "Winter 2024",
+  "yc_url": "https://www.ycombinator.com/companies/raindrop",
+  "top_company": false,
+  "a16z_speedrun_cohort": null,
   "industries": [
     "B2B",
     "Engineering, Product and Design"
@@ -24,6 +30,7 @@ export const EXAMPLE_COMPANY = {
   "status": "Active",
   "stage": "Growth",
   "team_size": 9,
+  "year_founded": 2023,
   "locations": [
     "San Francisco, CA, USA"
   ],
@@ -32,11 +39,55 @@ export const EXAMPLE_COMPANY = {
     "United States of America",
     "America / Canada"
   ],
+  "hq_state": null,
   "is_hiring": true,
+  "open_jobs": 8,
   "launched_at": "2024-03-21T01:46:57+00:00",
+  "founders": [
+    {
+      "name": "Zubin Koticha",
+      "title": "Founder/CEO",
+      "bio": "Building Raindrop – Sentry for AI products.\n\nPrev. cofounder & CEO of Opyn (acq. Coinbase), the first and largest DeFi options platform, with $15 + billion volume.\n\nUC Berkeley",
+      "linkedin_url": "https://linkedin.com/in/zkoticha",
+      "twitter_url": "https://twitter.com/snarkyzk"
+    },
+    {
+      "name": "Alexis Gauba",
+      "title": "Founder",
+      "bio": "Building Raindrop: Sentry for AI agents. \n\nPreviously Co-Founder at Opyn (acquired by Coinbase), the first and largest DeFi options platform ($15b+ volume), inventing a new financial asset class known as the power perpetual (an option that has no expiry). Dropped out of UC Berkeley EECS",
+      "linkedin_url": "https://linkedin.com/in/alexisgauba",
+      "twitter_url": "https://twitter.com/AlexisGauba"
+    },
+    {
+      "name": "Ben Hylak",
+      "title": "Founder",
+      "bio": "building raindrop (sentry for ai products)\n\nI was previously on the Human Interface team at Apple for 4 years, building out visionOS. \n\nbefore that, dabbled with robotics + avionics",
+      "linkedin_url": "https://linkedin.com/in/benhylak",
+      "twitter_url": "https://twitter.com/benhylak"
+    }
+  ],
+  "primary_partner": "Diana Hu",
+  "linkedin_url": "https://www.linkedin.com/company/raindrop-ai",
+  "twitter_url": "https://x.com/raindrop_ai",
+  "github_url": null,
+  "crunchbase_url": null,
+  "facebook_url": null,
+  "women_founded": null,
+  "black_founded": null,
+  "hispanic_latino_founded": null,
+  "nonprofit": false,
+  "last_raise_date": null,
+  "last_raise_amount": null,
+  "raises": [],
+  "industry_group": null,
+  "sec_cik": null,
+  "sources": [
+    "yc"
+  ],
   "source": "yc",
   "source_url": "https://www.ycombinator.com/companies/raindrop",
-  "updated_at": "2026-12-10T11:57:34.137228+00:00"
+  "enriched_at": "2026-12-10T12:26:34.734734+00:00",
+  "updated_at": "2026-12-10T12:28:08.063581+00:00"
 } as const;
 
 export const EXAMPLE_COMPANY_SHORT = {
@@ -172,4 +223,50 @@ export const EXAMPLE_STATS = {
       "count": 716
     }
   ]
+} as const;
+
+// GET /v1/founders?q=collison&limit=2
+export const EXAMPLE_FOUNDERS = {
+  "data": [
+    {
+      "name": "Patrick Collison",
+      "title": "Founder/CEO",
+      "bio": null,
+      "linkedin_url": "https://www.linkedin.com/in/patrickcollison/",
+      "twitter_url": "https://twitter.com/patrickc",
+      "company": {
+        "slug": "stripe",
+        "name": "Stripe",
+        "one_liner": "Economic infrastructure for the internet.",
+        "website": "http://stripe.com",
+        "yc_batch": "S09",
+        "yc_url": "https://www.ycombinator.com/companies/stripe",
+        "industries": [
+          "Fintech"
+        ],
+        "status": "Active"
+      }
+    },
+    {
+      "name": "John Collison",
+      "title": "Founder/President",
+      "bio": null,
+      "linkedin_url": "https://www.linkedin.com/in/johnbcollison/",
+      "twitter_url": "https://twitter.com/collision",
+      "company": {
+        "slug": "stripe",
+        "name": "Stripe",
+        "one_liner": "Economic infrastructure for the internet.",
+        "website": "http://stripe.com",
+        "yc_batch": "S09",
+        "yc_url": "https://www.ycombinator.com/companies/stripe",
+        "industries": [
+          "Fintech"
+        ],
+        "status": "Active"
+      }
+    }
+  ],
+  "next_cursor": null,
+  "total": 2
 } as const;

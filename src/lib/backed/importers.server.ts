@@ -7,6 +7,7 @@ import {
   parseFormDSearch,
   parseSpeedrunDetail,
   parseSpeedrunList,
+  parseYcCompanyPage,
   type SourceRow,
 } from "./parsers";
 import {
@@ -15,19 +16,28 @@ import {
   FORM_D_FUND_GROUP,
   SPEEDRUN_INVESTOR,
   SPEEDRUN_URL,
+  YC_API_URL,
+  YC_LISTS,
   type ImportSource,
 } from "./sources";
 
-export const YC_DATASET_URL = "https://yc-oss.github.io/api/companies/all.json";
+export const YC_DATASET_URL = `${YC_API_URL}/companies/all.json`;
 // The SEC asks every client to identify itself and to stay under 10 requests per second.
 const SEC_USER_AGENT = "Backed hello@opikey.ai";
 const SEC_MIN_INTERVAL_MS = 140; // at most about 7 requests per second
 const WEB_USER_AGENT = "Mozilla/5.0 (compatible; Backed/1.0; hello@opikey.ai)";
 const FORM_D_WINDOW_DAYS = 90;
 const SPEEDRUN_DETAILS_PER_RUN = 120;
+// YC company pages: a browser-like User-Agent, at most 2 requests per second, 100 companies per run.
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const YC_PAGE_MIN_INTERVAL_MS = 500;
+const ENRICH_PER_RUN = 100;
+const ENRICH_REFRESH_DAYS = 7;
 
-export type ImportResult = { inserted: number; updated: number; note?: string };
-export type ImportOptions = { budgetMs?: number };
+type Details = Record<string, string | number | null | Record<string, string | number | null>>;
+export type ImportResult = { inserted: number; updated: number; note?: string; details?: Details };
+export type ImportOptions = { budgetMs?: number; slugs?: string[] };
 export type ImportOutcome = ImportResult & { ok: boolean; source: ImportSource; error?: string };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,7 +101,163 @@ async function importYc(): Promise<ImportResult> {
     total.inserted += counts.inserted;
     total.updated += counts.updated;
   }
-  return { ...total, note: `${rows.length} companies in the dataset` };
+
+  // Companies the dataset no longer lists (and that came only from YC) are removed, so the stored set matches it.
+  const { data: staleData, error: staleError } = await supabaseAdmin.rpc("remove_stale_yc", {
+    p_slugs: rows.map((row) => row.slug),
+  });
+  if (staleError) throw new Error(`Removing companies YC no longer lists failed: ${staleError.message}`);
+  const stale = (staleData ?? {}) as { deleted?: number; kept?: number; skipped?: boolean };
+
+  // The dataset's own count, to compare with what is stored.
+  let datasetTotal: number | null = null;
+  try {
+    const meta = await get(`${YC_API_URL}/meta.json`, WEB_USER_AGENT, "application/json");
+    if (meta.ok) {
+      const body = (await meta.json()) as { companies?: { all?: { count?: unknown } } } | null;
+      const count = body?.companies?.all?.count;
+      if (typeof count === "number") datasetTotal = count;
+    }
+  } catch {
+    // The count is only shown for comparison; the import itself is complete without it.
+  }
+
+  // Extra lists become flags. An empty or unreachable list says nothing, so its flag is left alone.
+  const flags: Record<string, string[]> = {};
+  const lists: Record<string, number | null> = {};
+  for (const list of YC_LISTS) {
+    try {
+      const res = await get(`${YC_API_URL}/companies/${list.file}.json`, WEB_USER_AGENT, "application/json");
+      const items: unknown = res.ok ? await res.json() : null;
+      if (!Array.isArray(items)) {
+        lists[list.flag] = null;
+        continue;
+      }
+      const slugs = items
+        .map((item) => (item as { slug?: unknown } | null)?.slug)
+        .filter((slug): slug is string => typeof slug === "string");
+      lists[list.flag] = slugs.length;
+      if (slugs.length > 0) flags[list.flag] = slugs;
+    } catch {
+      lists[list.flag] = null;
+    }
+  }
+  const { error: flagError } = await supabaseAdmin.rpc("apply_yc_flags", { p: flags });
+  if (flagError) throw new Error(`Saving YC list flags failed: ${flagError.message}`);
+
+  const emptyLists = Object.entries(lists)
+    .filter(([, count]) => !count)
+    .map(([flag]) => flag);
+  const removed = Number(stale.deleted ?? 0);
+  const kept = Number(stale.kept ?? 0);
+  const note =
+    `${rows.length} companies in the dataset` +
+    (removed > 0 ? `; ${removed} no longer listed by YC removed` : "") +
+    (kept > 0
+      ? `; ${kept} no longer listed by YC kept${stale.skipped ? " (too many to remove safely)" : " (also in other sources)"}`
+      : "") +
+    (emptyLists.length > 0 ? `; lists with no companies, flags left empty: ${emptyLists.join(", ")}` : "");
+  return { ...total, note, details: { dataset_total: datasetTotal ?? rows.length, removed, lists } };
+}
+
+// --- YC company pages (founders and links) --------------------------------------------
+
+type EnrichOutcome = { slug: string; ok: boolean; error?: string; stop?: boolean } & Partial<
+  Omit<NonNullable<ReturnType<typeof parseYcCompanyPage>>, "slug">
+>;
+
+async function enrichYc(options: ImportOptions): Promise<ImportResult> {
+  const started = Date.now();
+  const deadline = started + Math.min(Math.max(options.budgetMs ?? 56_000, 5_000), 58_000);
+
+  // One run at a time keeps the request rate at 2 per second even when runs overlap.
+  const { count: active } = await supabaseAdmin
+    .from("import_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("source", "yc_enrich")
+    .is("finished_at", null)
+    .gt("started_at", new Date(started - 90_000).toISOString());
+  if ((active ?? 0) > 1) return { inserted: 0, updated: 0, note: "Another run is in progress" };
+
+  let query = supabaseAdmin.from("companies").select("slug, yc_url").contains("sources", ["yc"]).not("yc_url", "is", null);
+  if (options.slugs && options.slugs.length > 0) {
+    query = query.in("slug", options.slugs.slice(0, ENRICH_PER_RUN));
+  } else {
+    const cutoff = new Date(started - ENRICH_REFRESH_DAYS * 86_400_000).toISOString();
+    query = query.or(`enrich_checked_at.is.null,enrich_checked_at.lt."${cutoff}"`);
+  }
+  const { data: due, error: dueError } = await query
+    .order("enrich_checked_at", { ascending: true, nullsFirst: true })
+    .order("slug")
+    .limit(ENRICH_PER_RUN);
+  if (dueError) throw new Error(`Reading companies to enrich failed: ${dueError.message}`);
+
+  const wait = createLimiter(YC_PAGE_MIN_INTERVAL_MS);
+  const fetchPage = async (url: string): Promise<{ status: number; html: string }> => {
+    await wait();
+    const response = await get(url, BROWSER_USER_AGENT, "text/html");
+    return { status: response.status, html: response.ok ? await response.text() : "" };
+  };
+  const readPage = async (row: { slug: string; yc_url: string | null }): Promise<EnrichOutcome> => {
+    const url = row.yc_url ?? "";
+    let result: { status: number; html: string } | null = null;
+    let failure = "Request failed";
+    for (let attempt = 0; attempt < 2 && (!result || result.status !== 200); attempt++) {
+      try {
+        result = await fetchPage(url);
+        if (result.status === 404) break;
+      } catch (error) {
+        result = null;
+        failure = error instanceof Error ? error.message : failure;
+      }
+    }
+    if (!result) return { slug: row.slug, ok: false, error: failure };
+    if (result.status === 429 || result.status === 403) {
+      return { slug: row.slug, ok: false, error: `YC answered ${result.status}`, stop: true };
+    }
+    if (result.status !== 200) return { slug: row.slug, ok: false, error: `The YC page answered ${result.status}` };
+    const page = parseYcCompanyPage(result.html);
+    if (!page) return { slug: row.slug, ok: false, error: "No company data found in the page" };
+    if (page.slug !== row.slug) return { slug: row.slug, ok: false, error: `The page is for another company (${page.slug})` };
+    const { slug: _slug, ...fields } = page;
+    return { slug: row.slug, ok: true, ...fields };
+  };
+
+  let enriched = 0;
+  let failed = 0;
+  let stopped: string | null = null;
+  const rows = due ?? [];
+  // Saved every 10 companies, so a run that is cut short keeps what it has read.
+  for (let i = 0; i < rows.length && !stopped; i += 10) {
+    if (Date.now() > deadline - 7_000) break;
+    const outcomes = await inChunks(rows.slice(i, i + 10), readPage, 2);
+    const blocked = outcomes.find((o) => o.stop);
+    if (blocked) stopped = blocked.error ?? "YC asked us to slow down";
+    const toSave = outcomes.filter((o) => !o.stop).map(({ stop: _stop, ...row }) => row);
+    for (const row of toSave) if (!row.ok) console.error("[enrich-yc]", row.slug, row.error);
+    if (toSave.length === 0) continue;
+    const { data, error } = await supabaseAdmin.rpc("enrich_yc_apply", { p_rows: toSave });
+    if (error) throw new Error(`Saving enriched companies failed: ${error.message}`);
+    const counts = (data ?? {}) as { enriched?: number; failed?: number };
+    enriched += Number(counts.enriched ?? 0);
+    failed += Number(counts.failed ?? 0);
+  }
+
+  const { data: progressData } = await supabaseAdmin.rpc("enrich_yc_progress");
+  const progress = (progressData ?? {}) as { total?: number; enriched?: number; failed?: number; due?: number };
+  const parts = [`${enriched} enriched`, `${failed} failed`, `${Number(progress.due ?? 0)} waiting`];
+  if (stopped) parts.push(`stopped early: ${stopped}`);
+  return {
+    inserted: 0,
+    updated: enriched,
+    note: parts.join(", "),
+    details: {
+      total: Number(progress.total ?? 0),
+      enriched: Number(progress.enriched ?? 0),
+      failed: Number(progress.failed ?? 0),
+      due: Number(progress.due ?? 0),
+    },
+  };
 }
 
 // --- Investor lists -------------------------------------------------------------------
@@ -340,6 +506,7 @@ async function importFormD(options: ImportOptions): Promise<ImportResult> {
 
 const IMPORTERS: Record<ImportSource, (options: ImportOptions) => Promise<ImportResult>> = {
   yc: importYc,
+  yc_enrich: enrichYc,
   a16z: importA16z,
   a16z_speedrun: importSpeedrun,
   sec_form_d: importFormD,
@@ -374,6 +541,7 @@ export async function runImport(source: ImportSource, options: ImportOptions = {
         rows_inserted: result.inserted,
         rows_updated: result.updated,
         note: result.note ?? null,
+        details: result.details ?? null,
       })
       .eq("id", run.id);
     return { ok: true, source, ...result };
@@ -390,13 +558,14 @@ export async function runImport(source: ImportSource, options: ImportOptions = {
 
 /** Shared body of the scheduled importer routes. The route itself checks the caller first. */
 export async function runImportJob(request: Request, source: ImportSource): Promise<Response> {
-  let budgetMs: number | undefined;
+  const options: ImportOptions = {};
   try {
-    const body = (await request.json()) as { budget_ms?: unknown } | null;
-    if (typeof body?.budget_ms === "number") budgetMs = body.budget_ms;
+    const body = (await request.json()) as { budget_ms?: unknown; slugs?: unknown } | null;
+    if (typeof body?.budget_ms === "number") options.budgetMs = body.budget_ms;
+    if (Array.isArray(body?.slugs)) options.slugs = body.slugs.filter((s): s is string => typeof s === "string");
   } catch {
     // no body
   }
-  const outcome = await runImport(source, budgetMs === undefined ? {} : { budgetMs });
+  const outcome = await runImport(source, options);
   return Response.json(outcome, { status: outcome.ok ? 200 : 500 });
 }

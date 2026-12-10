@@ -116,6 +116,8 @@ export type CompanyRow = {
   launched_at: string | null;
   source: string;
   source_url: string | null;
+  /** YC's own company number; it stays the same when YC renames a company. */
+  yc_id: number | null;
 };
 
 /** Maps one record of the yc-oss dataset to a companies row. Records without a name or slug are dropped. */
@@ -160,6 +162,7 @@ export function mapYcCompany(raw: unknown): CompanyRow | null {
       typeof launched === "number" && launched > 0 ? new Date(launched * 1000).toISOString() : null,
     source: "yc",
     source_url: text(r["url"]),
+    yc_id: typeof r["id"] === "number" && Number.isInteger(r["id"]) ? r["id"] : null,
   };
 }
 

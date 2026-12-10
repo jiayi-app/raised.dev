@@ -237,3 +237,92 @@ describe("raise filters", () => {
     expect(parseCompanyQuery(new URLSearchParams("raised_max=lots"))).toMatchObject({ ok: false, code: "invalid_parameter" });
   });
 });
+
+import { parseYcCompanyPage } from "@/lib/backed/parsers";
+import { parseFoundersQuery } from "@/lib/backed/query";
+
+describe("YC company page", () => {
+  // The page embeds its data as HTML-escaped JSON in a data-page attribute.
+  const page = (props: unknown) =>
+    `<html><body><div id="x" data-page="${JSON.stringify({ component: "ShowPage", props })
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")}"></div></body></html>`;
+
+  it("reads founders, links, year founded, open jobs and partner as listed", () => {
+    const result = parseYcCompanyPage(
+      page({
+        company: {
+          slug: "acme",
+          year_founded: 2019,
+          linkedin_url: "https://www.linkedin.com/company/acme/",
+          twitter_url: "",
+          fb_url: null,
+          cb_url: "https://www.crunchbase.com/organization/acme",
+          github_url: "https://github.com/acme",
+          primary_group_partner: { full_name: "Pat Partner" },
+          founders: [
+            { full_name: "Ada O'Neil", title: "Founder/CEO", founder_bio: 'Built "Acme" & more', linkedin_url: "https://www.linkedin.com/in/ada", twitter_url: null },
+            { full_name: "Bo Li", title: "", founder_bio: "", linkedin_url: "", twitter_url: "https://twitter.com/bo" },
+          ],
+        },
+        jobPostings: [{ id: 1 }, { id: 2 }],
+      }),
+    );
+    expect(result).toEqual({
+      slug: "acme",
+      year_founded: 2019,
+      linkedin_url: "https://www.linkedin.com/company/acme/",
+      twitter_url: null,
+      facebook_url: null,
+      crunchbase_url: "https://www.crunchbase.com/organization/acme",
+      github_url: "https://github.com/acme",
+      open_jobs: 2,
+      primary_partner: "Pat Partner",
+      founders: [
+        { name: "Ada O'Neil", title: "Founder/CEO", bio: 'Built "Acme" & more', linkedin_url: "https://www.linkedin.com/in/ada", twitter_url: null },
+        { name: "Bo Li", title: null, bio: null, linkedin_url: null, twitter_url: "https://twitter.com/bo" },
+      ],
+    });
+  });
+
+  it("leaves what the page does not state empty, and gives nothing for a page without company data", () => {
+    expect(parseYcCompanyPage(page({ company: { slug: "bare" } }))).toEqual({
+      slug: "bare",
+      founders: [],
+      year_founded: null,
+      linkedin_url: null,
+      twitter_url: null,
+      github_url: null,
+      crunchbase_url: null,
+      facebook_url: null,
+      open_jobs: null,
+      primary_partner: null,
+    });
+    expect(parseYcCompanyPage("<html><body>Not found</body></html>")).toBeNull();
+  });
+});
+
+describe("YC filters and founders query", () => {
+  it("reads the flag, year, open jobs and founder filters", () => {
+    const query = parseCompanyQuery(
+      new URLSearchParams("top_company=true&women_founded=false&nonprofit=true&has_open_jobs=true&year_founded_min=2015&year_founded_max=2020&founder=Collison"),
+    );
+    expect(query.ok && query.params).toMatchObject({
+      top_company: true,
+      women_founded: false,
+      nonprofit: true,
+      has_open_jobs: true,
+      year_founded_min: 2015,
+      year_founded_max: 2020,
+      founder: "Collison",
+    });
+    expect(parseCompanyQuery(new URLSearchParams("top_company=yes"))).toMatchObject({ ok: false, code: "invalid_parameter" });
+    expect(parseCompanyQuery(new URLSearchParams("year_founded_min=old"))).toMatchObject({ ok: false, code: "invalid_parameter" });
+  });
+
+  it("accepts q, batch and industry for founders and nothing else", () => {
+    const query = parseFoundersQuery(new URLSearchParams("q=chesky&batch=w09&industry=Consumer,B2B&limit=500"));
+    expect(query.ok && query.params).toEqual({ q: "chesky", batch: ["W09"], industry: ["Consumer", "B2B"], limit: 100, offset: 0 });
+    expect(parseFoundersQuery(new URLSearchParams("hiring=true"))).toMatchObject({ ok: false, code: "unknown_parameter" });
+  });
+});

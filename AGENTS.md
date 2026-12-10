@@ -46,3 +46,8 @@ use the editor.
 - **Docs and landing examples come from `src/lib/backed/examples.ts`**, captured from real API responses. Why: no invented data on public pages.
 - **Type sizes use the `text-landing`, `text-title`, `text-subtitle`, `text-body`, `text-caption` tokens.** Do not pass them through `cn()` together with a text color class: tailwind-merge treats both as colors and drops one. Buttons and inputs inherit the 13px body size.
 - **Admin role is in `user_roles` and checked with `has_role` on the server** before any admin client is created.
+- **YC companies are identified by `companies.yc_id`, not by slug.** `import_yc_companies` renames the slug when YC does, and `remove_stale_yc` deletes YC-only rows the dataset dropped (skipped when more than about 1% would go). Why: YC renames slugs, which otherwise leaves duplicates.
+- **YC list flags come from `YC_LISTS` in `sources.ts` through `apply_yc_flags`.** An empty or unreachable list leaves its flag untouched (null), never false. Why: an empty list says nothing about a company.
+- **YC page enrichment is `enrichYc` behind `/api/public/jobs/enrich-yc` (schedule `enrich-yc`), saved with `enrich_yc_apply`.** One run at a time, requests spaced by the YC page limiter, results saved every 10 companies; `enrich_checked_at` orders the queue and `enriched_at` marks success. Why: a run can be cut short, and the request rate must hold when runs overlap.
+- **`company_json` builds the response with `row_to_json` over a column list.** Add new fields there. Why: `json_build_object` stops at 100 arguments.
+- **List endpoints share `readPaging` in `query.ts`;** `/v1/founders` is validated by `parseFoundersQuery` and served by `api_list_founders`.

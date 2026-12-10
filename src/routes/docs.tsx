@@ -3,7 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CodeBlock } from "@/components/code-block";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { useApiBase } from "@/hooks/use-api-base";
-import { EXAMPLE_COMPANY, EXAMPLE_FILTERS, EXAMPLE_LIST_META, EXAMPLE_STATS } from "@/lib/backed/examples";
+import {
+  EXAMPLE_COMPANY,
+  EXAMPLE_FILTERS,
+  EXAMPLE_FOUNDERS,
+  EXAMPLE_LIST_META,
+  EXAMPLE_STATS,
+} from "@/lib/backed/examples";
 import {
   DEFAULT_PAGE_SIZE,
   MAX_ACTIVE_KEYS,
@@ -41,6 +47,8 @@ const NAV = [
   { id: "list-companies", label: "List companies" },
   { id: "filters", label: "Filters" },
   { id: "get-company", label: "Get a company" },
+  { id: "company-fields", label: "Company fields" },
+  { id: "list-founders", label: "List founders" },
   { id: "filter-values", label: "Filter values" },
   { id: "stats", label: "Stats" },
   { id: "data-sources", label: "Data sources" },
@@ -60,6 +68,15 @@ const FILTERS: { name: string; type: string; text: string; example: string }[] =
   { name: "status", type: "list", text: "Active, Acquired, Public, Inactive, or Unknown when the source does not say.", example: "status=Active" },
   { name: "stage", type: "list", text: "Company stage, for example Early or Growth.", example: "stage=Growth" },
   { name: "hiring", type: "true or false", text: "Whether the company is hiring.", example: "hiring=true" },
+  { name: "has_open_jobs", type: "true or false", text: "Whether the company's YC page lists at least one open job.", example: "has_open_jobs=true" },
+  { name: "top_company", type: "true or false", text: "On Y Combinator's top companies list.", example: "top_company=true" },
+  { name: "nonprofit", type: "true or false", text: "On Y Combinator's nonprofit list.", example: "nonprofit=true" },
+  { name: "women_founded", type: "true or false", text: "On Y Combinator's women-founded list. Empty while the YC dataset publishes no such list.", example: "women_founded=true" },
+  { name: "black_founded", type: "true or false", text: "On Y Combinator's Black-founded list. Empty while the YC dataset publishes no such list.", example: "black_founded=true" },
+  { name: "hispanic_latino_founded", type: "true or false", text: "On Y Combinator's Hispanic/Latino-founded list. Empty while the YC dataset publishes no such list.", example: "hispanic_latino_founded=true" },
+  { name: "founder", type: "text", text: "A founder's name contains this text. Not case-sensitive.", example: "founder=Collison" },
+  { name: "year_founded_min", type: "number", text: "Founded in this year or later.", example: "year_founded_min=2020" },
+  { name: "year_founded_max", type: "number", text: "Founded in this year or earlier.", example: "year_founded_max=2015" },
   { name: "team_size_min", type: "number", text: "At least this many people.", example: "team_size_min=10" },
   { name: "team_size_max", type: "number", text: "At most this many people.", example: "team_size_max=50" },
   { name: "launched_after", type: "date", text: "Launched on or after this date.", example: "launched_after=2024-01-01" },
@@ -71,6 +88,21 @@ const FILTERS: { name: string; type: string; text: string; example: string }[] =
   { name: "sort", type: "text", text: "name, team_size, launched_at or last_raise_date for ascending order; add a leading minus for descending. Default: newest first (-launched_at).", example: "sort=-last_raise_date" },
   { name: "limit", type: "number", text: `Page size. Default ${DEFAULT_PAGE_SIZE}, maximum ${MAX_PAGE_SIZE}.`, example: "limit=50" },
   { name: "cursor", type: "text", text: "The next_cursor value of the previous page.", example: `cursor=${encodeCursor(DEFAULT_PAGE_SIZE)}` },
+];
+
+const FIELDS: { name: string; text: string }[] = [
+  { name: "yc_url", text: "The company's page on ycombinator.com." },
+  { name: "top_company", text: "True when the company is on Y Combinator's top companies list." },
+  { name: "nonprofit", text: "True when the company is on Y Combinator's nonprofit list." },
+  { name: "women_founded, black_founded, hispanic_latino_founded", text: "From the lists of the same name in the YC dataset. Null while the dataset publishes those lists empty." },
+  { name: "founders", text: "Founders as listed on the YC page: name, title, bio, linkedin_url and twitter_url." },
+  { name: "year_founded", text: "Year the company was founded, as stated on the YC page." },
+  { name: "linkedin_url, twitter_url, github_url, crunchbase_url, facebook_url", text: "The company's links as stated on the YC page." },
+  { name: "open_jobs", text: "Number of job listings on the YC page when it was last read." },
+  { name: "primary_partner", text: "The company's primary Y Combinator partner, when the page shows one." },
+  { name: "enriched_at", text: "When the YC page was last read. Null until then, and the fields above are null too." },
+  { name: "investors, investor_sources, sources", text: "Who backed the company, where each investor was found, and which data sources the record came from." },
+  { name: "last_raise_date, last_raise_amount, raises", text: "From SEC Form D filings; see Data sources." },
 ];
 
 const ERRORS: { status: number; code: string; text: string }[] = [
@@ -278,6 +310,47 @@ function Docs() {
             <CodeBlock title="Response" code={pretty({ data: EXAMPLE_COMPANY })} maxHeight={420} />
           </Section>
 
+          <Section id="company-fields" title="Company fields">
+            <p>
+              Every company has the same fields. A field its sources do not state is null, and for the true or false
+              flags null means the source says nothing, which is different from false.
+            </p>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-background">
+              {FIELDS.map((field) => (
+                <li key={field.name} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-3">
+                  <span className="min-w-0 font-mono font-medium">
+                    {field.name.split(", ").map((name) => (
+                      <span key={name} className="block break-words">
+                        {name}
+                      </span>
+                    ))}
+                  </span>
+                  <p className="min-w-0 text-muted-foreground">{field.text}</p>
+                </li>
+              ))}
+            </ul>
+            <CodeBlock
+              title="Top companies with open jobs"
+              code={`curl "${base}/companies?top_company=true&has_open_jobs=true" \\\n  ${AUTH}`}
+            />
+          </Section>
+
+          <Section id="list-founders" title="List founders">
+            <Endpoint path="/v1/founders" />
+            <p>
+              Returns founders of Y Combinator companies, each with their company, newest companies first. Optional
+              parameters: <Mono>q</Mono> searches founder names, <Mono>batch</Mono> and <Mono>industry</Mono> take
+              lists like the company filters, and <Mono>limit</Mono> and <Mono>cursor</Mono> page through the results
+              the same way as companies.
+            </p>
+            <CodeBlock title="Request" code={`curl "${base}/founders?q=collison&limit=2" \\\n  ${AUTH}`} />
+            <CodeBlock title="Response" code={pretty(EXAMPLE_FOUNDERS)} maxHeight={420} />
+            <CodeBlock
+              title="Founders of a batch in an industry"
+              code={`curl "${base}/founders?batch=W24&industry=Fintech" \\\n  ${AUTH}`}
+            />
+          </Section>
+
           <Section id="filter-values" title="Filter values">
             <Endpoint path="/v1/filters" />
             <p>
@@ -310,7 +383,7 @@ function Docs() {
             <p>
               Backed only stores what each source states. A field a source does not provide stays empty, and every
               company lists where it came from in <Mono>sources</Mono> and <Mono>investor_sources</Mono>. Each source
-              is refreshed once a day.
+              is refreshed once a day, and YC company pages about once a week.
             </p>
             <ul className="divide-y divide-border rounded-lg border border-border bg-background">
               {DATA_SOURCES.map((source) => (

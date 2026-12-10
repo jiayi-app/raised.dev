@@ -10,7 +10,10 @@ import { DATA_SOURCES, type ImportSource } from "@/lib/backed/sources";
 
 export function DataSources() {
   const queryClient = useQueryClient();
-  const { data: runs } = useSuspenseQuery(importStatusQuery);
+  const {
+    data: { runs, yc },
+  } = useSuspenseQuery(importStatusQuery);
+  const count = (n: number) => n.toLocaleString("en-US");
   const run = useServerFn(runImportNow);
   const [running, setRunning] = useState<ImportSource | null>(null);
 
@@ -34,7 +37,7 @@ export function DataSources() {
         <h2 id="sources-heading" className="text-subtitle">
           Data sources
         </h2>
-        <p className="text-muted-foreground">Admins only. Every importer runs once a day; you can also run one now.</p>
+        <p className="text-muted-foreground">Admins only. Every importer runs on a schedule; you can also run one now.</p>
       </div>
       <ul className="divide-y divide-border">
         {DATA_SOURCES.map((source) => {
@@ -47,6 +50,20 @@ export function DataSources() {
             >
               <div className="min-w-0">
                 <span className="font-medium">{source.label}</span>
+                {yc && source.id === "yc" ? (
+                  <p data-testid="yc-completeness" className="mt-0.5 text-caption">
+                    {count(yc.stored)} companies stored,{" "}
+                    {yc.dataset_total === null
+                      ? "dataset total not checked yet"
+                      : `${count(yc.dataset_total)} in the YC dataset`}
+                  </p>
+                ) : null}
+                {yc && source.id === "yc_enrich" ? (
+                  <p data-testid="yc-enriched" className="mt-0.5 text-caption">
+                    {count(yc.enriched)} of {count(yc.stored)} enriched
+                    {yc.failed > 0 ? `, ${count(yc.failed)} pages could not be read` : ""}
+                  </p>
+                ) : null}
                 {last?.started_at ? (
                   <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-caption text-muted-foreground">
                     <span>

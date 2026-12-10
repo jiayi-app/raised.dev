@@ -87,8 +87,17 @@ export type Database = {
       companies: {
         Row: {
           a16z_speedrun_cohort: string | null
+          black_founded: boolean | null
           country: string | null
+          crunchbase_url: string | null
           domain: string | null
+          enrich_checked_at: string | null
+          enrich_error: string | null
+          enriched_at: string | null
+          facebook_url: string | null
+          founders: Json | null
+          github_url: string | null
+          hispanic_latino_founded: boolean | null
           hq_state: string | null
           id: string
           industries: string[]
@@ -99,12 +108,16 @@ export type Database = {
           last_raise_amount: number | null
           last_raise_date: string | null
           launched_at: string | null
+          linkedin_url: string | null
           locations: string[]
           logo_url: string | null
           long_description: string | null
           name: string
           name_norm: string | null
+          nonprofit: boolean | null
           one_liner: string | null
+          open_jobs: number | null
+          primary_partner: string | null
           raises: NonNullable<Json>
           regions: string[]
           search: unknown
@@ -117,17 +130,32 @@ export type Database = {
           status: string
           tags: string[]
           team_size: number | null
+          top_company: boolean | null
+          twitter_url: string | null
           updated_at: string
           website: string | null
+          women_founded: boolean | null
           yc_batch: string | null
           yc_batch_original: string | null
+          yc_id: number | null
+          yc_url: string | null
+          year_founded: number | null
           company_json: Json | null
         }
         ComputedFields: "company_json"
         Insert: {
           a16z_speedrun_cohort?: string | null
+          black_founded?: boolean | null
           country?: string | null
+          crunchbase_url?: string | null
           domain?: string | null
+          enrich_checked_at?: string | null
+          enrich_error?: string | null
+          enriched_at?: string | null
+          facebook_url?: string | null
+          founders?: Json | null
+          github_url?: string | null
+          hispanic_latino_founded?: boolean | null
           hq_state?: string | null
           id?: string
           industries?: string[]
@@ -138,12 +166,16 @@ export type Database = {
           last_raise_amount?: number | null
           last_raise_date?: string | null
           launched_at?: string | null
+          linkedin_url?: string | null
           locations?: string[]
           logo_url?: string | null
           long_description?: string | null
           name: string
           name_norm?: never
+          nonprofit?: boolean | null
           one_liner?: string | null
+          open_jobs?: number | null
+          primary_partner?: string | null
           raises?: NonNullable<Json>
           regions?: string[]
           search?: never
@@ -156,15 +188,30 @@ export type Database = {
           status?: string
           tags?: string[]
           team_size?: number | null
+          top_company?: boolean | null
+          twitter_url?: string | null
           updated_at?: string
           website?: string | null
+          women_founded?: boolean | null
           yc_batch?: string | null
           yc_batch_original?: string | null
+          yc_id?: number | null
+          yc_url?: string | null
+          year_founded?: number | null
         }
         Update: {
           a16z_speedrun_cohort?: string | null
+          black_founded?: boolean | null
           country?: string | null
+          crunchbase_url?: string | null
           domain?: string | null
+          enrich_checked_at?: string | null
+          enrich_error?: string | null
+          enriched_at?: string | null
+          facebook_url?: string | null
+          founders?: Json | null
+          github_url?: string | null
+          hispanic_latino_founded?: boolean | null
           hq_state?: string | null
           id?: string
           industries?: string[]
@@ -175,12 +222,16 @@ export type Database = {
           last_raise_amount?: number | null
           last_raise_date?: string | null
           launched_at?: string | null
+          linkedin_url?: string | null
           locations?: string[]
           logo_url?: string | null
           long_description?: string | null
           name?: string
           name_norm?: never
+          nonprofit?: boolean | null
           one_liner?: string | null
+          open_jobs?: number | null
+          primary_partner?: string | null
           raises?: NonNullable<Json>
           regions?: string[]
           search?: never
@@ -193,10 +244,16 @@ export type Database = {
           status?: string
           tags?: string[]
           team_size?: number | null
+          top_company?: boolean | null
+          twitter_url?: string | null
           updated_at?: string
           website?: string | null
+          women_founded?: boolean | null
           yc_batch?: string | null
           yc_batch_original?: string | null
+          yc_id?: number | null
+          yc_url?: string | null
+          year_founded?: number | null
         }
         Relationships: []
       }
@@ -264,6 +321,7 @@ export type Database = {
       }
       import_runs: {
         Row: {
+          details: Json | null
           error: string | null
           finished_at: string | null
           id: number
@@ -275,6 +333,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          details?: Json | null
           error?: string | null
           finished_at?: string | null
           id?: never
@@ -285,6 +344,7 @@ export type Database = {
           started_at?: string
         }
         Update: {
+          details?: Json | null
           error?: string | null
           finished_at?: string | null
           id?: never
@@ -336,7 +396,9 @@ export type Database = {
       }
       api_get_company: { Args: { p_slug: string }; Returns: Json }
       api_list_companies: { Args: { p: Json }; Returns: Json }
+      api_list_founders: { Args: { p: Json }; Returns: Json }
       api_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      apply_yc_flags: { Args: { p: Json }; Returns: Json }
       company_json: {
         Args: {
           c: Omit<
@@ -346,6 +408,8 @@ export type Database = {
         }
         Returns: Json
       }
+      enrich_yc_apply: { Args: { p_rows: Json }; Returns: Json }
+      enrich_yc_progress: { Args: Record<PropertyKey, never>; Returns: Json }
       form_d_apply: { Args: { p_rows: Json }; Returns: Json }
       form_d_claim: {
         Args: { p_limit: number }
@@ -375,6 +439,7 @@ export type Database = {
         Returns: number
       }
       public_source_counts: { Args: Record<PropertyKey, never>; Returns: Json }
+      remove_stale_yc: { Args: { p_slugs: string[] }; Returns: Json }
       unique_company_slug: { Args: { p_name: string }; Returns: string }
     }
     Enums: {
